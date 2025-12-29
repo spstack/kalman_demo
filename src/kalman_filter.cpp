@@ -3,12 +3,14 @@
  */
 #include <kalman_filter.hpp>
 #include <vector>
+#include <iostream>
 
 KalmanFilter::KalmanFilter(
     const Eigen::MatrixXd& _A,  // System dynamics
     const Eigen::MatrixXd& _B,  // Control to state
     const Eigen::MatrixXd& _P0, // Initial estimate error covariance.
-    const Eigen::MatrixXd& _Q   // Process noise covariance.
+    const Eigen::MatrixXd& _Q,  // Process noise covariance.
+    double _dt
 ) :
 A(_A),
 B(_B),
@@ -16,7 +18,9 @@ P(_P0),
 P0(_P0),
 Q(_Q),
 I(A.rows(), A.rows()),
-x_hat(A.rows())
+step(0),
+x_hat(A.rows()),
+dt(_dt)
 {
   I.setIdentity();
 }
@@ -43,6 +47,9 @@ KalmanError KalmanFilter::predict(const Eigen::VectorXd& control_vec) {
     x_hat = A * x_hat + B * control_vec;
     P = A * P * A.transpose() + Q;
 
+    // Increment time step
+    step++;
+
     return KALMAN_OK;
 }
 
@@ -65,16 +72,25 @@ KalmanError KalmanFilter::update(const Eigen::VectorXd& meas_vec, int meas_id) {
     return KALMAN_OK;
 }
 
-Eigen::VectorXd KalmanFilter::get_state() { 
-  return x_hat; 
-}
-
 
 int KalmanFilter::add_measurement_model(KalmanMeasurement meas_model) {
     meas_list.push_back(meas_model);
     return static_cast<int>(meas_list.size()) - 1;
 }
 
+
+void KalmanFilter::print_state() {
+    const Eigen::IOFormat fmt(3, 0, ", ", "\n", "[", "]");
+
+
+    std::cout << "============================\n";
+    std::cout << "Kalman Filter State (step " << step << ")\n";
+    std::cout << "----------------------------\n";
+    std::cout << "State vector (x_hat):\n" << x_hat << "\n";
+    std::cout << "----------------------------\n";
+    std::cout << "Covariance matrix (P):\n" << P.format(fmt) << "\n";
+    std::cout << "\n";
+}
 
 //======  KalmanMeasurement Implementation ======
 
