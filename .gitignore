@@ -1,0 +1,11 @@
+
+# Build products
+build
+*.a
+*.o
+*.so
+*.dll
+*.exe
+*.out
+
+

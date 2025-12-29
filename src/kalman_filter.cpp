@@ -1,0 +1,88 @@
+/**
+ * Implementation for a generic Kalman Filter 
+ */
+#include <kalman_filter.hpp>
+#include <vector>
+
+KalmanFilter::KalmanFilter(
+    const Eigen::MatrixXd& _A,  // System dynamics
+    const Eigen::MatrixXd& _B,  // Control to state
+    const Eigen::MatrixXd& _P0, // Initial estimate error covariance.
+    const Eigen::MatrixXd& _Q   // Process noise covariance.
+) :
+A(_A),
+B(_B),
+P(_P0),
+P0(_P0),
+Q(_Q),
+I(A.rows(), A.rows()),
+x_hat(A.rows())
+{
+  I.setIdentity();
+}
+
+KalmanFilter::~KalmanFilter() {
+}
+
+void KalmanFilter::init() {
+    P = P0;
+    x_hat.setZero();
+}
+
+void KalmanFilter::init(const Eigen::VectorXd& x) {
+    init();
+    x_hat = x;
+}
+
+
+KalmanError KalmanFilter::predict(const Eigen::VectorXd& control_vec) {
+    if (control_vec.size() != B.cols()) {
+        return KALMAN_DIM_MISMATCH;
+    }
+
+    x_hat = A * x_hat + B * control_vec;
+    P = A * P * A.transpose() + Q;
+
+    return KALMAN_OK;
+}
+
+
+KalmanError KalmanFilter::update(const Eigen::VectorXd& meas_vec, int meas_id) {
+    if (meas_id < 0 || static_cast<size_t>(meas_id) >= meas_list.size()) {
+        return KALMAN_INVALID_MEAS;
+    }
+
+    const auto& meas = meas_list[meas_id];
+
+    if (meas_vec.size() != meas.C.rows()) {
+        return KALMAN_DIM_MISMATCH;
+    }
+
+    K = P * meas.C.transpose() * (meas.C * P * meas.C.transpose() + meas.R).inverse();
+    x_hat += K * (meas_vec - meas.C * x_hat);
+    P = (I - K * meas.C) * P;
+
+    return KALMAN_OK;
+}
+
+Eigen::VectorXd KalmanFilter::get_state() { 
+  return x_hat; 
+}
+
+
+int KalmanFilter::add_measurement_model(KalmanMeasurement meas_model) {
+    meas_list.push_back(meas_model);
+    return static_cast<int>(meas_list.size()) - 1;
+}
+
+
+//======  KalmanMeasurement Implementation ======
+
+
+KalmanMeasurement::KalmanMeasurement(const Eigen::MatrixXd& C_,
+                                     const Eigen::MatrixXd& R_,
+                                     const std::string name_)
+  : name(name_), C(C_), R(R_) {}
+
+KalmanMeasurement::~KalmanMeasurement() {}
+
