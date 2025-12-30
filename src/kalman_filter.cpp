@@ -1,5 +1,5 @@
 /**
- * Implementation for a generic Kalman Filter 
+ * Implementation for a generic Kalman Filter
  */
 #include <kalman_filter.hpp>
 #include <vector>

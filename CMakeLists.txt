@@ -24,7 +24,7 @@ target_include_directories(${PROJECT_NAME}_lib PUBLIC
 
 ## Define the executable
 set(SRCS 
-  src/main.cpp
+  src/bin/main.cpp
 )
 add_executable(${PROJECT_NAME} ${SRCS})
 target_include_directories(${PROJECT_NAME} PUBLIC
