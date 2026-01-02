@@ -4,7 +4,10 @@
  */
 
 #include "kalman_filter.hpp"
+#include "kalman_sim.hpp"
 #include <iostream>
+
+#define USE_GENERATED_DATA 1
 
 KalmanMeasurement get_pos_measurement_model() {
     // Measurement model for position measurements
@@ -37,75 +40,84 @@ KalmanMeasurement get_vel_measurement_model() {
  */
 int main(int argc, char** argv) {
 
-     // Define system dynamics for a simple 2D constant velocity model
-     Eigen::MatrixXd A(4, 4);
-     double dt = 1.0; // time step in seconds
+    // Define system dynamics for a simple 2D constant velocity model
+    Eigen::MatrixXd A(4, 4);
+    double dt = 1.0; // time step in seconds
 
-     // State vector: [pos_x, pos_y, vel_x, vel_y]
-     // [pos_x_new] = 1 * pos_x + 1 * vel_x
-     // etc...
-     A << 1, 0, dt, 0,
-          0, 1, 0, dt,
-          0, 0, 1, 0,
-          0, 0, 0, 1;
+    // State vector: [pos_x, pos_y, vel_x, vel_y]
+    // [pos_x_new] = 1 * pos_x + 1 * vel_x
+    // etc...
+    A << 1, 0, dt, 0,
+        0, 1, 0, dt,
+        0, 0, 1, 0,
+        0, 0, 0, 1;
 
-     // Control input matrix (velocity)
-     Eigen::MatrixXd B(4, 2);
-     B << dt, 0,     // pos_x = dt * vel_x
-          0,  dt,    // pos_y = dt * vel_y
-          1,  0,     // vel_x = vel_x 
-          0,  1;     // vel_y = vel_y
-
-
-     // Initial covariance and process noise
-     Eigen::MatrixXd P0 = Eigen::MatrixXd::Identity(4, 4) * 5; // Initial covariance (low uncertainty)
-     Eigen::MatrixXd Q = Eigen::MatrixXd::Identity(4, 4); // Process noise covariance (assumed small)
-
-     // Create Kalman Filter instance
-     KalmanFilter kf(A, B, P0, Q, dt);
-
-     // Add measurement model for noisy direct position measurement (from GPS for example)
-     auto pos_meas_model = get_pos_measurement_model();
-     auto vel_meas_model = get_vel_measurement_model();
-     int pos_meas_id = kf.add_measurement_model(pos_meas_model);
-     int vel_meas_id = kf.add_measurement_model(vel_meas_model);
-
-     // Initialize filter state
-     Eigen::VectorXd x0(4);
-     x0 << 0, 0, 1, 1; // Initial position and velocity
-     kf.init(x0);
+    // Control input matrix (velocity)
+    Eigen::MatrixXd B(4, 2);
+    B << dt, 0,     // pos_x = dt * vel_x
+        0,  dt,    // pos_y = dt * vel_y
+        1,  0,     // vel_x = vel_x
+        0,  1;     // vel_y = vel_y
 
 
+    // Initial covariance and process noise
+    Eigen::MatrixXd P0 = Eigen::MatrixXd::Identity(4, 4) * 5; // Initial covariance (low uncertainty)
+    Eigen::MatrixXd Q = Eigen::MatrixXd::Identity(4, 4); // Process noise covariance (assumed small)
 
-    // ==== Simulation Starts Here ====
+    // Create Kalman Filter instance
+    KalmanFilter kf(A, B, P0, Q, dt);
 
-    // timestep 1 - predict only (no measurement or control input, just propogation)
-    kf.predict(Eigen::VectorXd::Zero(2)); // no control input
-    kf.print_state();
+    // Add measurement model for noisy direct position measurement (from GPS for example)
+    auto pos_meas_model = get_pos_measurement_model();
+    auto vel_meas_model = get_vel_measurement_model();
+    int pos_meas_id = kf.add_measurement_model(pos_meas_model);
+    int vel_meas_id = kf.add_measurement_model(vel_meas_model);
 
-    // timestep 2 - predict only with small control input
-    Eigen::VectorXd u(2);
-    u << 0.1, 0.1; // small velocity change in x and y
-    kf.predict(u);
-    kf.print_state();
+    // Initialize filter state
+    Eigen::VectorXd x0(4);
+    x0 << 0, 0, 1, 1; // Initial position and velocity
+    kf.init(x0);
 
-    // timestep 3 - predict and update with measurement
-    kf.predict(Eigen::VectorXd::Zero(2)); // no control input
-    kf.print_state();
+    // Create simulation data
+    KalmanSim sim(4, 2, {pos_meas_model, vel_meas_model});
+    sim.set_initial_state(x0);
+    sim.set_process_noise(Q);
 
-    // Generate a position measurement (noisy) and update
-    Eigen::VectorXd z(2);
-    z << 3.7, 3.0; // measure position
-    kf.update(z, pos_meas_id);
+    // Generate synthetic data
+    if (USE_GENERATED_DATA) {
+        sim.generate_synthetic_data(10);
+    } else {
+        sim.load_data_from_csv("test-sim.csv");
+    }
 
-    // Generate a velocity measurement (noisy) and update
-    Eigen::VectorXd z_vel(2);
-    z_vel << 1.1, 0.9; // measure velocity
-    kf.update(z_vel, vel_meas_id);
+    // Run simulation
+    for (int step = 0; step < sim.get_total_steps(); ++step) {
 
-    // Get estimated state
-    Eigen::VectorXd x_est = kf.get_state();
-    kf.print_state();
+        // Get control input (velocity)
+        Eigen::VectorXd u = sim.get_next_control();
+
+        // Predict step
+        kf.predict(u);
+
+        // Get measurements
+        Eigen::VectorXd z_pos = sim.get_next_meas(pos_meas_id);
+        Eigen::VectorXd z_vel = sim.get_next_meas(vel_meas_id);
+
+        // Update with position measurement
+        kf.update(z_pos, pos_meas_id);
+
+        // Update with velocity measurement
+        kf.update(z_vel, vel_meas_id);
+
+        // Print current state
+        std::cout << "====================================\n";
+        sim.print_step();
+        kf.print_state();
+        std::cout << "\n\n";
+
+        // Advance simulation
+        sim.step();
+    }
 
     return 0;
 }

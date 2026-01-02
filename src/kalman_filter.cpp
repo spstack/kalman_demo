@@ -83,10 +83,10 @@ void KalmanFilter::print_state() {
     const Eigen::IOFormat fmt(3, 0, ", ", "\n", "[", "]");
 
 
-    std::cout << "============================\n";
+    std::cout << "\n";
     std::cout << "Kalman Filter State (step " << step << ")\n";
     std::cout << "----------------------------\n";
-    std::cout << "State vector (x_hat):\n" << x_hat << "\n";
+    std::cout << "State vector (x_hat):\n" << x_hat.transpose() << "\n";
     std::cout << "----------------------------\n";
     std::cout << "Covariance matrix (P):\n" << P.format(fmt) << "\n";
     std::cout << "\n";

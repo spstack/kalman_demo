@@ -36,9 +36,17 @@ public:
   /**
    * @brief Update the measurement uncertainty matrix
    */
-  void update_r(Eigen::MatrixXd R_new) {
+  void update_noise_covariance(Eigen::MatrixXd R_new) {
       R = R_new;
   }
+
+  /**
+   * @brief Get the measurement noise covariance matrix
+   */
+  Eigen::MatrixXd get_noise_covariance() const {
+      return R;
+  }
+
 };
 
 
@@ -114,7 +122,7 @@ public:
    * Multiple measurement models can be added to the filter so that each measurement
    * can be processed independently when it arrives. The idea is that every time step, the
    * predict() method is called first to propagate the state, and then whenever a measurement
-   * arrives, the update() method is called with the corresponding measurement ID returned from 
+   * arrives, the update() method is called with the corresponding measurement ID returned from
    * this method.
    * @param meas_model Measurement model to add.
    * @return Measurement ID to be used in the update() method.

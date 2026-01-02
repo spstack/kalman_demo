@@ -23,16 +23,18 @@ target_include_directories(${PROJECT_NAME}_lib PUBLIC
 )
 
 ## Define the executable
-set(SRCS 
+set(SRCS
   src/bin/main.cpp
+  src/kalman_sim.cpp
 )
 add_executable(${PROJECT_NAME} ${SRCS})
 target_include_directories(${PROJECT_NAME} PUBLIC
  	include
+  external/csv-parser
 )
 target_link_libraries(${PROJECT_NAME} ${PROJECT_NAME}_lib)
 
-# add_executable(ukf_test 
+# add_executable(ukf_test
 #   test/ukf_test.cpp
 # )
 # target_include_directories(ukf_test PUBLIC
