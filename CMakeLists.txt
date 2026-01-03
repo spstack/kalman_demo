@@ -34,10 +34,3 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 )
 target_link_libraries(${PROJECT_NAME} ${PROJECT_NAME}_lib)
 
-# add_executable(ukf_test
-#   test/ukf_test.cpp
-# )
-# target_include_directories(ukf_test PUBLIC
-#  	include
-# )
-# target_link_libraries(ukf_test ${PROJECT_NAME}_lib)
